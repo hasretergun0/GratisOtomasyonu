@@ -138,3 +138,30 @@ FROM dbo.UrunHareketleri
 GROUP BY AlanKisi;
 GO
 
+IF OBJECT_ID(N'[dbo].[trg_FiyatDegisimKayit]', N'TR') IS NOT NULL
+    DROP TRIGGER [dbo].[trg_FiyatDegisimKayit];
+GO
+-- Fiyat degistiginde otomatik kayit atan trigger
+CREATE TRIGGER [dbo].[trg_FiyatDegisimKayit]
+ON [dbo].[Urunler]
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO [dbo].[FiyatGecmisi] (Barkod, EskiFiyat, YeniFiyat)
+    SELECT
+        d.Barkod,
+        d.Fiyat,
+        i.Fiyat
+    FROM deleted d
+    INNER JOIN inserted i ON d.Id = i.Id
+    WHERE d.Fiyat <> i.Fiyat;
+
+    UPDATE u
+    SET GuncellemeTarihi = GETDATE()
+    FROM [dbo].[Urunler] u
+    INNER JOIN inserted i ON u.Id = i.Id;
+END;
+GO
+
